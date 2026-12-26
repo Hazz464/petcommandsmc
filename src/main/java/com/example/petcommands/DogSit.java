@@ -17,6 +17,7 @@ import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -44,7 +45,7 @@ public class DogSit implements ModInitializer {
 				pet -> pet.isTame() && pet.isOwnedBy(player)
 			);
 			for (TamableAnimal pet : pets) {
-				for (String tag : pet.getTags()) {
+				for (String tag : pet.entityTags()) {
 					if (tag.startsWith(GROUP_TAG_PREFIX)) {
 						groupNames.add(tag.substring(GROUP_TAG_PREFIX.length()));
 					}
@@ -219,10 +220,16 @@ public class DogSit implements ModInitializer {
 			return 0;
 		}
 
-		String tag = GROUP_TAG_PREFIX + groupName.toLowerCase();
+		String newTag = GROUP_TAG_PREFIX + groupName.toLowerCase();
 		for (TamableAnimal pet : pets) {
-			pet.getTags().removeIf(t -> t.startsWith(GROUP_TAG_PREFIX));
-			pet.addTag(tag);
+			// Copy existing tags first so we can safely remove old group tags using removeTag()
+			List<String> existingTags = new ArrayList<>(pet.entityTags());
+			for (String oldTag : existingTags) {
+				if (oldTag.startsWith(GROUP_TAG_PREFIX)) {
+					pet.removeTag(oldTag);
+				}
+			}
+			pet.addTag(newTag);
 		}
 
 		source.sendSuccess(() -> Component.literal("Assigned " + pets.size() + " pet(s) within " + (int) radius + " blocks to group '" + groupName + "'."), false);
@@ -241,7 +248,7 @@ public class DogSit implements ModInitializer {
 		List<TamableAnimal> pets = player.level().getEntitiesOfClass(
 			TamableAnimal.class,
 			searchBox,
-			pet -> pet.isTame() && pet.isOwnedBy(player) && pet.getTags().contains(tag)
+			pet -> pet.isTame() && pet.isOwnedBy(player) && pet.entityTags().contains(tag)
 		);
 
 		if (pets.isEmpty()) {
@@ -274,17 +281,16 @@ public class DogSit implements ModInitializer {
 		List<TamableAnimal> pets = player.level().getEntitiesOfClass(
 			TamableAnimal.class,
 			searchBox,
-			pet -> pet.isTame() && pet.isOwnedBy(player) && pet.getTags().contains(tag)
+			pet -> pet.isTame() && pet.isOwnedBy(player) && pet.entityTags().contains(tag)
 		);
 
 		if (pets.isEmpty()) {
-			source.sendFailure(Component.literal("No loaded pets found in group '" + groupName + "'."));
-			return 0;
-		}
-
-		for (TamableAnimal pet : pets) {
-			pet.setOrderedToSit(false);
-			pet.setInSittingPose(false);
+source.sendFailure(Component.literal("No loaded pets found in group '" + groupName + "'."));
+return 0;
+}
+for (TamableAnimal pet : pets) {
+pet.setOrderedToSit(false);
+pet.setInSittingPose(false);
 pet.teleportTo(player.getX(), player.getY(), player.getZ());
 pet.getNavigation().stop();
 }
